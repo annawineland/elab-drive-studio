@@ -305,6 +305,26 @@ service cloud.firestore {
         || parentGone('team_id', 'teams') || parentGone('user_id', 'profiles'));
     }
 
+    // Uploaded files: the team and teachers see them; the uploader or a teacher removes them.
+    match /mission_files/{id} {
+      allow read: if teamRowReadable() || (signedIn() && (parentGone('team_id', 'teams')
+        || parentGone('user_id', 'profiles') || parentGone('mission_id', 'stage_missions')));
+      allow create: if incoming().id == id && incoming().user_id == uid() && teamRowWritable();
+      allow delete: if (teamRowReadable() && (isTeacher() || resource.data.user_id == uid()))
+        || (signedIn() && (parentGone('team_id', 'teams') || parentGone('user_id', 'profiles')
+          || parentGone('mission_id', 'stage_missions')));
+    }
+    match /mission_file_chunks/{id} {
+      // A get of a missing chunk is the insert's existence check.
+      allow get: if signedIn() && (resource == null || teamRowReadable()
+        || parentGone('file_id', 'mission_files'));
+      allow list: if teamRowReadable() || (signedIn() && parentGone('file_id', 'mission_files'));
+      allow create: if keyed(id, incoming().file_id + '_' + string(incoming().idx))
+        && incoming().user_id == uid() && teamRowWritable();
+      allow delete: if (teamRowReadable() && (isTeacher() || resource.data.user_id == uid()))
+        || (signedIn() && parentGone('file_id', 'mission_files'));
+    }
+
     match /mission_completions/{id} {
       allow get: if signedIn() && (resource == null || isTeacher()
         || isMember(resource.data.team_id));

@@ -34,6 +34,7 @@ import { PostedMissionBanner, usePostedMission } from "@/components/posted-missi
 import { PageHeader, EmptyState } from "@/components/studio-ui";
 import { VocabText } from "@/components/vocab-text";
 import { MissionGradingPanel } from "@/components/mission-grading";
+import { MissionFiles } from "@/components/mission-files";
 
 import { TargetRubricSummary } from "@/components/rubric-ui";
 import type { LearningTarget, RubricCriterion, RubricScore } from "@/lib/rubrics";
@@ -1001,6 +1002,17 @@ function DesignNotebookPage() {
                           onEdit={openEditEntry}
                           onDelete={(id) => removeEntry.mutate(id)}
                         />
+                        {(isTeacher || team) && (
+                          <MissionFiles
+                            missionId={m.id}
+                            teamId={isTeacher ? undefined : team?.id}
+                            userId={user!.id}
+                            isTeacher={isTeacher}
+                            authorName={
+                              isTeacher ? undefined : (id) => nameByUser.get(id) ?? "Teammate"
+                            }
+                          />
+                        )}
                       </CardContent>
                     </Card>
                   );

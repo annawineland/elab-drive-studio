@@ -11,6 +11,7 @@
  *   - feedback on an entry or a posted mission (other teacher feedback stays)
  *   - notifications about an entry or mission
  *   - notebook_presence: "is writing…" markers
+ *   - mission_files and mission_file_chunks: documents and photos uploaded to missions
  * and unlinks rubric_scores from the deleted entries (the scores stay).
  *
  * Keeps stage instructions, notebook missions and their rubrics, posted
@@ -34,6 +35,8 @@ const toDelete: Array<[string, DocumentSnapshot[]]> = [
   ["feedback (on entries or missions)", (await all("feedback")).filter(linked)],
   ["notifications (about entries or missions)", (await all("notifications")).filter(linked)],
   ["notebook_presence", await all("notebook_presence")],
+  ["mission_files (uploads)", await all("mission_files")],
+  ["mission_file_chunks (upload data)", await all("mission_file_chunks")],
 ];
 const toUnlink = (await all("rubric_scores")).filter((doc) => doc.get("entry_id") != null);
 

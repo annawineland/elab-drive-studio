@@ -264,6 +264,39 @@ export const TABLES: Record<string, TableDef> = {
     },
     references: [cascade("team_id", "teams"), setNull("created_by", USERS)],
   },
+  // Documents and photos a team uploads to a notebook mission. Firestore holds
+  // the bytes too: each file is split into base64 chunks small enough for a
+  // document, written before the file row so a listed file is always complete.
+  mission_files: {
+    columns: {
+      id,
+      team_id: { type: "uuid" },
+      user_id: { type: "uuid" },
+      mission_id: { type: "uuid" },
+      name: text(),
+      mime_type: text("application/octet-stream"),
+      size: int(0),
+      chunk_count: int(1),
+      created_at: createdAt,
+    },
+    references: [
+      cascade("team_id", "teams"),
+      cascade("user_id", USERS),
+      cascade("mission_id", "stage_missions"),
+    ],
+  },
+  mission_file_chunks: {
+    columns: {
+      id: { type: "text" },
+      file_id: { type: "uuid" },
+      team_id: { type: "uuid" },
+      user_id: { type: "uuid" },
+      idx: int(0),
+      data: text(""),
+    },
+    key: ["file_id", "idx"],
+    references: [cascade("file_id", "mission_files")],
+  },
   risks: {
     columns: {
       id,

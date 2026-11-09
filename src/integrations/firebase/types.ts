@@ -338,6 +338,92 @@ export type Database = {
           },
         ];
       };
+      mission_file_chunks: {
+        Row: {
+          data: string;
+          file_id: string;
+          id: string;
+          idx: number;
+          team_id: string;
+          user_id: string;
+        };
+        Insert: {
+          data?: string;
+          file_id: string;
+          id?: string;
+          idx?: number;
+          team_id: string;
+          user_id: string;
+        };
+        Update: {
+          data?: string;
+          file_id?: string;
+          id?: string;
+          idx?: number;
+          team_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mission_file_chunks_file_id_fkey";
+            columns: ["file_id"];
+            isOneToOne: false;
+            referencedRelation: "mission_files";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      mission_files: {
+        Row: {
+          chunk_count: number;
+          created_at: string;
+          id: string;
+          mime_type: string;
+          mission_id: string;
+          name: string;
+          size: number;
+          team_id: string;
+          user_id: string;
+        };
+        Insert: {
+          chunk_count?: number;
+          created_at?: string;
+          id?: string;
+          mime_type?: string;
+          mission_id: string;
+          name: string;
+          size?: number;
+          team_id: string;
+          user_id: string;
+        };
+        Update: {
+          chunk_count?: number;
+          created_at?: string;
+          id?: string;
+          mime_type?: string;
+          mission_id?: string;
+          name?: string;
+          size?: number;
+          team_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mission_files_mission_id_fkey";
+            columns: ["mission_id"];
+            isOneToOne: false;
+            referencedRelation: "stage_missions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "mission_files_team_id_fkey";
+            columns: ["team_id"];
+            isOneToOne: false;
+            referencedRelation: "teams";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       mission_grades: {
         Row: {
           created_at: string;

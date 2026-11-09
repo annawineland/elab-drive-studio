@@ -62,6 +62,8 @@ export function scopeFor(table: string, access: Access): Scope {
     case "meeting_minutes":
     case "team_events":
     case "notebook_presence":
+    case "mission_files":
+    case "mission_file_chunks":
     case "risks":
     case "team_pacing_weeks":
     case "mission_completions":

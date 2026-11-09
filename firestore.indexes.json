@@ -1,4 +1,10 @@
 {
   "indexes": [],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "mission_file_chunks",
+      "fieldPath": "data",
+      "indexes": []
+    }
+  ]
 }
