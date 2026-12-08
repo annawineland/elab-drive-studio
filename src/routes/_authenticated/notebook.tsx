@@ -33,7 +33,13 @@ import { encodeMissionAttachment } from "@/lib/mission-attachment";
 import { PostedMissionBanner, usePostedMission } from "@/components/posted-mission-banner";
 import { PageHeader, EmptyState } from "@/components/studio-ui";
 import { VocabText } from "@/components/vocab-text";
-import { MissionGradingPanel } from "@/components/mission-grading";
+import {
+  MissionGradingPanel,
+  MissionScoreBadge,
+  remediatedAt,
+  useMissionActivity,
+  useMissionGrades,
+} from "@/components/mission-grading";
 import { MissionFiles } from "@/components/mission-files";
 
 import { TargetRubricSummary } from "@/components/rubric-ui";
@@ -193,6 +199,8 @@ function DesignNotebookPage() {
   });
 
   const { data: teamMembers } = useTeamMembers(team?.id);
+  const missionGrades = useMissionGrades();
+  const missionActivity = useMissionActivity();
   const nameByUser = useMemo(
     () => new Map((teamMembers ?? []).map((m) => [m.user_id, m.full_name])),
     [teamMembers],
@@ -448,6 +456,7 @@ function DesignNotebookPage() {
       queryClient.invalidateQueries({ queryKey: ["posted-mission-completion"] });
       queryClient.invalidateQueries({ queryKey: ["mission-completions"] });
       queryClient.invalidateQueries({ queryKey: ["control-mission-completions"] });
+      queryClient.invalidateQueries({ queryKey: ["mission-activity"] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -462,6 +471,7 @@ function DesignNotebookPage() {
       queryClient.invalidateQueries({ queryKey: ["my-entries"] });
       queryClient.invalidateQueries({ queryKey: ["entries"] });
       queryClient.invalidateQueries({ queryKey: ["count"] });
+      queryClient.invalidateQueries({ queryKey: ["mission-activity"] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -922,6 +932,19 @@ function DesignNotebookPage() {
                                   Not started
                                 </span>
                               )}
+                              {!isTeacher &&
+                                team &&
+                                (() => {
+                                  const grade = (missionGrades.data ?? []).find(
+                                    (g) => g.mission_id === m.id && g.team_id === team.id,
+                                  );
+                                  return (
+                                    <MissionScoreBadge
+                                      grade={grade}
+                                      remediated={remediatedAt(grade, missionActivity.data)}
+                                    />
+                                  );
+                                })()}
                               {isTeacher && posted && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                                   <Send className="h-3 w-3" />

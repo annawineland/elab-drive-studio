@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { db } from "@/integrations/firebase/client";
 import { TeacherOnly } from "@/components/teacher-only";
+import { RemediatedMissionsCard } from "@/components/remediated-missions-card";
 import { PageHeader, StatCard, EmptyState } from "@/components/studio-ui";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -137,6 +138,8 @@ function ControlOverview() {
             icon={CalendarClock}
           />
         </div>
+
+        <RemediatedMissionsCard />
 
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Engagement */}

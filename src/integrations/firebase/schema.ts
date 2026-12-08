@@ -172,6 +172,8 @@ export const TABLES: Record<string, TableDef> = {
       created_at: createdAt,
       updated_at: updatedAt,
     },
+    // Edits stamp updated_at, which is how a revision after scoring shows as remediated.
+    touch: true,
     references: [
       cascade("user_id", USERS),
       setNull("team_id", "teams"),

@@ -35,7 +35,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MissionGradingPanel } from "@/components/mission-grading";
+import {
+  MissionGradingPanel,
+  MissionScoreBadge,
+  remediatedAt,
+  useMissionActivity,
+  useMissionGrades,
+} from "@/components/mission-grading";
 import {
   Dialog,
   DialogContent,
@@ -158,6 +164,8 @@ function TeamNotebookReviewPage() {
     },
   });
 
+  const missionGrades = useMissionGrades();
+  const missionActivity = useMissionActivity();
   const review = useQuery({
     queryKey: ["team-review", teamId],
     queryFn: async () => {
@@ -722,6 +730,17 @@ function TeamNotebookReviewPage() {
                                     No responses yet
                                   </span>
                                 )}
+                                {(() => {
+                                  const grade = (missionGrades.data ?? []).find(
+                                    (g) => g.mission_id === m.id && g.team_id === teamId,
+                                  );
+                                  return (
+                                    <MissionScoreBadge
+                                      grade={grade}
+                                      remediated={remediatedAt(grade, missionActivity.data)}
+                                    />
+                                  );
+                                })()}
                               </div>
                               <p className="mt-1.5 whitespace-pre-line text-sm text-muted-foreground">
                                 {m.prompt}

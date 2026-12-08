@@ -85,6 +85,7 @@ export function MissionFiles({
     setProgress(null);
     if (uploaded) toast.success(uploaded === 1 ? "File uploaded" : `${uploaded} files uploaded`);
     void qc.invalidateQueries({ queryKey: ["mission-files", missionId] });
+    void qc.invalidateQueries({ queryKey: ["mission-activity"] });
   };
 
   const remove = useMutation({
@@ -92,6 +93,7 @@ export function MissionFiles({
     onSuccess: () => {
       toast.success("File deleted");
       void qc.invalidateQueries({ queryKey: ["mission-files", missionId] });
+      void qc.invalidateQueries({ queryKey: ["mission-activity"] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Couldn't delete it."),
   });

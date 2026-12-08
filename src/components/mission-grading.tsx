@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronDown, ClipboardCheck, GraduationCap, Lightbulb, Plus, Trash2 } from "lucide-react";
+import { format } from "date-fns";
+import {
+  ChevronDown,
+  ClipboardCheck,
+  GraduationCap,
+  Lightbulb,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { db } from "@/integrations/firebase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -81,8 +90,81 @@ export function useMissionGrades() {
   });
 }
 
+/** `${missionId}_${teamId}`: the key the activity map uses. */
+export const missionTeamKey = (missionId: string, teamId: string) => `${missionId}_${teamId}`;
+
+/**
+ * When each team last worked on each mission (key from missionTeamKey): a
+ * response written or edited, or a file uploaded. Teachers get every team's.
+ */
+export function useMissionActivity() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["mission-activity", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const [entries, files] = await Promise.all([
+        db.from("entries").select("mission_id, team_id, created_at, updated_at"),
+        db.from("mission_files").select("mission_id, team_id, created_at"),
+      ]);
+      if (entries.error) throw entries.error;
+      if (files.error) throw files.error;
+      const latest = new Map<string, string>();
+      const note = (missionId: string | null, teamId: string | null, at: string | null) => {
+        if (!missionId || !teamId || !at) return;
+        const key = missionTeamKey(missionId, teamId);
+        if (at > (latest.get(key) ?? "")) latest.set(key, at);
+      };
+      for (const e of entries.data ?? []) {
+        note(e.mission_id, e.team_id, e.created_at);
+        note(e.mission_id, e.team_id, e.updated_at);
+      }
+      for (const f of files.data ?? []) note(f.mission_id, f.team_id, f.created_at);
+      return latest;
+    },
+  });
+}
+
+/**
+ * When the team revised a scored mission after its latest score (it is then
+ * remediated, waiting for a re-score), or null. Re-scoring clears it.
+ */
+export function remediatedAt(
+  grade: MissionGrade | undefined,
+  activity: Map<string, string> | undefined,
+): string | null {
+  if (!grade || !activity) return null;
+  const at = activity.get(missionTeamKey(grade.mission_id, grade.team_id));
+  return at && at > grade.updated_at ? at : null;
+}
+
+/** "Scored 8/10" or "Remediated" next to a mission's title. */
+export function MissionScoreBadge({
+  grade,
+  remediated,
+}: {
+  grade: MissionGrade | undefined;
+  remediated: string | null;
+}) {
+  if (!grade) return null;
+  return remediated ? (
+    <span
+      className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200"
+      title={`Revised ${format(new Date(remediated), "MMM d, h:mm a")}, after it was scored ${grade.total_points}/${grade.possible_points}`}
+    >
+      <RotateCcw className="h-3 w-3" />
+      Remediated · awaiting re-score
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+      <GraduationCap className="h-3 w-3" />
+      Scored {grade.total_points}/{grade.possible_points}
+    </span>
+  );
+}
+
 /** Team names (teacher view), cached once for all missions. */
-function useGradingTeams(enabled: boolean) {
+export function useGradingTeams(enabled: boolean) {
   return useQuery({
     queryKey: ["grading-teams"],
     enabled,
@@ -121,6 +203,7 @@ export function MissionGradingPanel({
 }) {
   const criteriaQuery = useMissionCriteria();
   const gradesQuery = useMissionGrades();
+  const activity = useMissionActivity();
   const [rubricOpen, setRubricOpen] = useState(false);
   const [exemplarOpen, setExemplarOpen] = useState(false);
   const [gradeOpen, setGradeOpen] = useState(false);
@@ -134,6 +217,7 @@ export function MissionGradingPanel({
     [gradesQuery.data, missionId],
   );
   const myGrade = teamId ? grades.find((g) => g.team_id === teamId) : undefined;
+  const myRemediation = remediatedAt(myGrade, activity.data);
   const possible = criteria.reduce((sum, c) => sum + c.points, 0);
 
   return (
@@ -192,6 +276,14 @@ export function MissionGradingPanel({
               {myGrade.feedback}
             </p>
           )}
+          {myRemediation && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-200">
+              <RotateCcw className="h-3.5 w-3.5" />
+              {isTeacher ? "The team revised this" : "Your team revised this"}{" "}
+              {format(new Date(myRemediation), "MMM d")} after it was scored — waiting for a
+              re-score.
+            </p>
+          )}
         </div>
       )}
 
@@ -200,7 +292,12 @@ export function MissionGradingPanel({
       )}
 
       {isTeacher && (
-        <TeacherGradeList grades={grades} possible={possible} onGrade={() => setGradeOpen(true)} />
+        <TeacherGradeList
+          grades={grades}
+          activity={activity.data}
+          possible={possible}
+          onGrade={() => setGradeOpen(true)}
+        />
       )}
 
       {isTeacher && (
@@ -237,45 +334,73 @@ export function MissionGradingPanel({
 
 function TeacherGradeList({
   grades,
+  activity,
   possible,
   onGrade,
 }: {
   grades: MissionGrade[];
+  activity: Map<string, string> | undefined;
   possible: number;
   onGrade: () => void;
 }) {
   const teams = useGradingTeams(true);
   const byId = useMemo(() => new Map((teams.data ?? []).map((t) => [t.id, t])), [teams.data]);
   const ungraded = (teams.data ?? []).filter((t) => !grades.some((g) => g.team_id === t.id));
+  const remediated = grades.filter((g) => remediatedAt(g, activity));
+  const scored = grades.filter((g) => !remediatedAt(g, activity));
+
+  const gradeRow = (g: MissionGrade) => {
+    const team = byId.get(g.team_id);
+    const revised = remediatedAt(g, activity);
+    return (
+      <li key={g.id} className="flex items-start justify-between gap-3 text-xs">
+        <button
+          type="button"
+          onClick={onGrade}
+          className="text-left font-medium text-foreground underline-offset-2 hover:underline"
+        >
+          {team?.mods?.name ? `${team.mods.name} · ` : ""}
+          {team?.name ?? "Team"}
+          {revised && (
+            <span className="font-normal text-muted-foreground">
+              {" "}
+              · revised {format(new Date(revised), "MMM d")}
+            </span>
+          )}
+        </button>
+        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">
+          {g.total_points}/{g.possible_points || possible}
+        </span>
+      </li>
+    );
+  };
 
   return (
     <div className="mt-3 rounded-md border border-border/70 bg-background/60 p-2.5">
       <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
         Team grades — {grades.length} of {teams.data?.length ?? 0} graded
       </p>
-      {grades.length === 0 ? (
+      {grades.length === 0 && (
         <p className="mt-1 text-xs text-muted-foreground">No team graded on this mission yet.</p>
-      ) : (
-        <ul className="mt-2 space-y-1">
-          {grades.map((g) => {
-            const team = byId.get(g.team_id);
-            return (
-              <li key={g.id} className="flex items-start justify-between gap-3 text-xs">
-                <button
-                  type="button"
-                  onClick={onGrade}
-                  className="text-left font-medium text-foreground underline-offset-2 hover:underline"
-                >
-                  {team?.mods?.name ? `${team.mods.name} · ` : ""}
-                  {team?.name ?? "Team"}
-                </button>
-                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">
-                  {g.total_points}/{g.possible_points || possible}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+      )}
+      {remediated.length > 0 && (
+        <div className="mt-2 rounded-md border border-amber-300/60 bg-amber-50/60 p-2 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-900 dark:text-amber-200">
+            <RotateCcw className="h-3 w-3" />
+            Remediated — ready to re-score ({remediated.length})
+          </p>
+          <ul className="mt-1.5 space-y-1">{remediated.map(gradeRow)}</ul>
+        </div>
+      )}
+      {scored.length > 0 && (
+        <>
+          {remediated.length > 0 && (
+            <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Scored ({scored.length})
+            </p>
+          )}
+          <ul className="mt-2 space-y-1">{scored.map(gradeRow)}</ul>
+        </>
       )}
       {ungraded.length > 0 && (
         <p className="mt-2 text-[11px] text-muted-foreground">
